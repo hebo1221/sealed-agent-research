@@ -1,0 +1,80 @@
+{
+  "schema_version": "xseries-v1",
+  "supplements": [
+    "preregistration.v1.json",
+    "preregistration.v2.json",
+    "preregistration.v3.json"
+  ],
+  "sealed": true,
+  "do_not_modify_after_commit": true,
+  "thesis": "MoE loss spike at our 30M-250M scale frontier follows Theory F: long-run repeated-token batches x receptive routing state. Test causality via surgical batch transplant.",
+  "inherited_unchanged_from_v1_v2_v3": [
+    "spike_definition (sealed v1)",
+    "cascade_score (sealed v1)",
+    "outlier_definitions (sealed v1)",
+    "secondary_observable loss_jump_continuous (sealed v2)"
+  ],
+  "x1_evidence_used": {
+    "x1_analysis_sha256": "1d147fe5daa81394e7aeac1306c2666f38e4b1bba378b39d203b08690c142018",
+    "seed_201_batch_sha256": "eeb2e69f315ccaf3ba03496816ee1f4068b97f23c0feaf8cdaf8f312a43da0e3",
+    "key_finding": "seed 201 step 9915 batch contains 37-consecutive-occurrences of token 764 (' .') in seq 87, and 28-consecutive in seq 88"
+  },
+  "phases": {
+    "X2_forward_transplant": {
+      "goal": "Test whether seed 201's step 9915 toxic batch produces spike-equivalent loss when fed to a model trained on seed 202's data up to step 9914",
+      "method": "Train seed 202 to step 9914 (~1.1 GPU-h on 4090), save model+optimizer+RNG checkpoint. Then forward-only with: (a) seed 202's natural step 9915 batch [control], (b) seed 201's step 9915 batch [treatment]. Compare loss values.",
+      "deliverable": "research_v4/reports/phase_xseries/x2_forward_transplant.json",
+      "acceptance": {
+        "primary": "loss(seed201_batch | seed202_state) > 5.0 AND loss(seed202_natural_batch | seed202_state) < 5.0",
+        "verdict_PASS": "data-trigger sufficient",
+        "verdict_FAIL_state": "state matters; toxic batch alone insufficient",
+        "verdict_FAIL_neither": "neither config spikes; cursor position effect"
+      },
+      "budget_gpu_h_max_4090": 2.0
+    },
+    "X3_receptive_window": {
+      "goal": "Map receptive window: at which training steps does toxic batch produce spike?",
+      "method": "From seed 202 training (X2 base run), save checkpoints at steps {100, 1000, 5000, 9000, 9914}. For each, measure forward loss on seed 201's toxic batch.",
+      "deliverable": "research_v4/reports/phase_xseries/x3_receptive_window.json",
+      "acceptance": "receptive threshold step identified (binary search if needed)",
+      "budget_gpu_h_max_4090": 0.5,
+      "blocking": "X2 must complete first"
+    },
+    "X4_reverse_sanity": {
+      "goal": "Confirm seed 202's step-9915 (non-toxic) batch does NOT spike on seed 201's state",
+      "method": "Take seed 201 R0 checkpoint at step 9914 (if available; else retrain). Measure forward loss on seed 202's step 9915 batch.",
+      "deliverable": "research_v4/reports/phase_xseries/x4_reverse_sanity.json",
+      "acceptance": "loss(seed202_batch | seed201_state) < 5.0 (no spike)",
+      "budget_gpu_h_max_4090": 1.5
+    },
+    "X5_synthetic_toxic": {
+      "goal": "Synthesize toxic batches and induce spikes on demand",
+      "method": "Replace one of seed 202's step-9915 sequences with N-consecutive-' .' tokens for N in {10, 20, 30, 37, 50, 65}. Measure forward loss for each. Find spike threshold N.",
+      "deliverable": "research_v4/reports/phase_xseries/x5_synthetic_toxic.json",
+      "acceptance": "loss vs N curve; threshold N at which spike emerges",
+      "budget_gpu_h_max_4090": 0.5,
+      "blocking": "X2 must succeed"
+    },
+    "X6_writeup": {
+      "goal": "Integrate X1-X5 into mechanism paper draft",
+      "deliverable": "research_v4/reports/xseries_paper_draft.md (new file; v3_paper_draft.md preserved)",
+      "gpu_free": true
+    }
+  },
+  "compute_budget": {
+    "x_series_total_gpu_hours_max_4090": 5,
+    "v1_v2_v3_xseries_combined_hard_cap_gpu_hours": 600,
+    "expected_total_use": "<= 95 GPU-h cumulative"
+  },
+  "forbidden_actions": [
+    "modify v1/v2/v3 sealed files",
+    "modify spike detector / cascade score / outlier definitions",
+    "post-hoc redefine X1 findings (the toxic batch identity is recorded as observed)",
+    "extend training beyond what X2-X5 specify (no full 1B retraining)",
+    "rerun K1 unless explicit user re-approval (K1 stopped here intentionally)",
+    "modify x1_batches/*.npy files (input artifacts to X2-X5)",
+    "edit this preregistration.xseries.v1.json after seal"
+  ],
+  "version_history": [],
+  "commit_utc": "2026-05-13T13:23:25Z"
+}

@@ -1,0 +1,83 @@
+{
+  "schema_version": "sealed-prereg-v1",
+  "name": "v1",
+  "thesis": "<one-sentence falsifiable thesis>",
+  "sealed": true,
+  "do_not_modify_after_commit": true,
+  "commit_utc": "<ISO 8601 UTC at write time>",
+
+  "supersedes": null,
+  "supplements": [],
+
+  "detectors": {
+    "primary": {
+      "formula": "<operational definition; reader can implement without ambiguity>",
+      "thresholds": {
+        "threshold_a": 0,
+        "threshold_b": 0
+      },
+      "rationale": "<why these thresholds; cite literature if applicable>"
+    }
+  },
+
+  "search_axes": {
+    "axis_a": {
+      "baseline": null,
+      "values_allowed": [],
+      "hard_max": null,
+      "rationale": "<why this axis matters; why this cap>"
+    }
+  },
+
+  "phases": {
+    "phase_0_setup": {
+      "goal": "<what produces what>",
+      "method": "<how>",
+      "acceptance": {
+        "pass": "<concrete pass criterion>",
+        "fail": "<concrete fail criterion>"
+      },
+      "budget": {
+        "gpu_hours_max": 0,
+        "wall_clock_hours_max": 0
+      },
+      "deliverable": "reports/phase_0_summary.json"
+    },
+    "phase_1_main": {
+      "goal": "<what produces what>",
+      "method": "<how>",
+      "acceptance": {
+        "pass": "<concrete pass criterion>",
+        "fail": "<concrete fail criterion>"
+      },
+      "budget": {
+        "gpu_hours_max": 0
+      },
+      "deliverable": "reports/phase_1_summary.json",
+      "depends_on": ["phase_0_setup"]
+    }
+  },
+
+  "compute_budget": {
+    "soft_cap_gpu_hours": 0,
+    "hard_cap_gpu_hours": 0,
+    "auto_hold_at": "soft_cap reached OR any phase fails"
+  },
+
+  "stop_conditions": {
+    "success": "all phases pass",
+    "phase_0_fails": "halt; report environment problem",
+    "phase_1_fails": "halt; write null-result paper draft; do not silently continue",
+    "budget_exhausted": "halt at hard cap regardless of progress"
+  },
+
+  "forbidden_actions": [
+    "modify any detector formula or threshold after seal",
+    "extend any search axis beyond its hard_max (requires a new preregistration)",
+    "discard runs because they 'looked wrong'",
+    "use LLM-as-judge for primary measurements",
+    "redefine acceptance criteria after seeing results"
+  ],
+
+  "version_history": []
+}

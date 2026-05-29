@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Local notes
+NOTES.md
+TODO.md
+.env
+
+# Large artifacts that should never be in git
+*.safetensors
+*.pt
+*.bin
+*.gguf
+*.npy
+*.npz
+*.csv

@@ -1,0 +1,18 @@
+{
+  "current_phase": "phase_0_setup",
+  "thesis_status": "active",
+  "phases_passed": [],
+  "phases_failed": [],
+  "preregistration_sha256s": {
+    "v1": "<fill from sha256sum of preregistration.v1.json>"
+  },
+  "goal_spec_sha256s": {
+    "v1": "<fill from sha256sum of GOAL_SPEC.v1.md>"
+  },
+  "next_human_input_required": null,
+  "gpu_hours_used_estimate": 0,
+  "auto_hold": {
+    "status": "none"
+  },
+  "phase_outcomes": {}
+}

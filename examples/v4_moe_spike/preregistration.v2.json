@@ -1,0 +1,226 @@
+{
+  "schema_version": "v2",
+  "supersedes": null,
+  "supplements": "preregistration.v1.json",
+  "v1_relationship": "v1 sealed and preserved; v1 phase0b G1 fail recorded as anchor point in v2 search frontier (39M baseline = no-spike point)",
+  "sealed": true,
+  "do_not_modify_after_commit": true,
+  "thesis": "Minimum-compute MoE pretraining configuration reproducing V4-class loss spikes under the v1 sealed spike detector",
+  "inherited_from_v1_sealed": {
+    "rationale": "Same detector applied to different configs is the only way per-config G1 outcomes are comparable. Detector definitions MUST NOT be touched in v2.",
+    "spike_definition": {
+      "window_W": 200,
+      "mad_multiplier_k": 6,
+      "ratio_r": 1.3,
+      "nonrecovery_horizon": 10,
+      "formula": "loss[t] > median(loss[t-W:t]) + k*MAD(loss[t-W:t]) AND loss[t] > loss[t-1]*r AND min(loss[t+5:t+nonrecovery_horizon]) > median(loss[t-W:t])"
+    },
+    "cascade_score": {
+      "formula": "S_t = EMA_alpha=0.1( c_t * o_t * q_t / (m_t + 1e-6) )",
+      "components": {
+        "c_t": "route_churn",
+        "m_t": "top_k_margin",
+        "o_t": "expert_outlier_index",
+        "q_t": "per_expert_grad_tail"
+      }
+    },
+    "outlier_definitions_to_test": [
+      "expert_output_p99_9_over_rms",
+      "expert_output_max_norm",
+      "router_logit_max_minus_min",
+      "routed_token_concentration_top1_share"
+    ],
+    "determinism_target": {
+      "two_run_max_loss_delta": 1e-5,
+      "first_diverging_step_must_be_null": true,
+      "evaluation_window_steps": 1000,
+      "per_machine_required": true,
+      "note": "Re-verify on 4090 separately from DGX Spark; the absolute SHA of two runs need only match within the same machine"
+    }
+  },
+  "secondary_observable_sealed_at_v2_commit": {
+    "name": "loss_jump_continuous",
+    "formula": "max over t of (loss[t] - median(loss[t-200:t])) / MAD(loss[t-200:t])",
+    "purpose": "continuous instability magnitude for cross-config comparison; complements binary spike_definition; reported in all phases but DOES NOT affect G1 pass/fail",
+    "rationale": "v1 spike_definition is calibrated for V4-class step-jumps; secondary continuous score lets us see graded instability without changing the binary gate"
+  },
+  "search_baseline_v1_phase0b_anchor": {
+    "model_config": {
+      "params": 39224064,
+      "layers": 4,
+      "d_model": 256,
+      "n_heads": 4,
+      "n_experts": 8,
+      "top_k": 1,
+      "expert_hidden": 1024,
+      "seq_len": 512,
+      "vocab": "GPT-2 50257",
+      "z_loss": 0.001,
+      "capacity_factor": 1.25,
+      "dropless": false
+    },
+    "training_config": {
+      "lr": 6e-4,
+      "warmup_steps": 1000,
+      "tokens_per_run": 200000000,
+      "batch_tokens": 65536,
+      "optimizer": "AdamW",
+      "betas": [0.9, 0.95],
+      "eps": 1e-8,
+      "weight_decay": 0.1,
+      "lr_min": 6e-5,
+      "lr_decay_steps": 50000,
+      "precision": "bf16"
+    },
+    "v1_g1_outcome": "FAIL (0 spike events across 4 seeds)",
+    "cascade_at_baseline_v1": {
+      "route_churn_p99_seeds_1to4": [0.7482, 0.7061, 0.7616, 0.6968],
+      "expert_outlier_p999_over_rms_max_seeds_1to4": [10.66, 10.38, 12.32, 13.57],
+      "per_expert_grad_tail_p99_seeds_1to4": [112.29, 67.40, 34.71, 112.18],
+      "routed_token_concentration_max_seeds_1to4": [1.0, 0.96, 1.0, 1.0],
+      "interpretation": "cascade machinery is ACTIVE at baseline but does not propagate to loss-level spike; minimum reproducer search asks which axis change makes it propagate"
+    }
+  },
+  "search_axes_with_hard_caps": {
+    "rationale": "Each axis may be moved within its declared range. Configs at or below these caps are NOT escalation in the v1 sense; they are the legitimate research target of v2. Anything beyond these caps is forbidden without preregistration v3.",
+    "params": {
+      "baseline": 39224064,
+      "values_allowed_M": [39, 80, 120, 250],
+      "hard_max_M": 250,
+      "scaling_axis": "(d_model, expert_hidden) jointly increased; layers fixed at this axis"
+    },
+    "layers": {
+      "baseline": 4,
+      "values_allowed": [4, 8, 12, 16],
+      "hard_max": 16
+    },
+    "n_experts": {
+      "baseline": 8,
+      "values_allowed": [8, 16, 32, 64],
+      "hard_max": 64
+    },
+    "top_k": {
+      "baseline": 1,
+      "values_allowed": [1, 2],
+      "hard_max": 2
+    },
+    "z_loss": {
+      "baseline": 0.001,
+      "values_allowed": [0.001, 0.0001, 0.0],
+      "hard_min": 0.0,
+      "note": "z_loss=0 is the upper bound of dropping regularization; below 0 is meaningless"
+    },
+    "lr": {
+      "baseline": 6e-4,
+      "values_allowed": [6e-4, 1.2e-3, 2.4e-3],
+      "hard_max_multiplier_over_baseline": 4.0,
+      "hard_max_absolute": 2.4e-3
+    },
+    "tokens_per_run": {
+      "baseline": 200000000,
+      "values_allowed": [200000000, 500000000, 1000000000],
+      "hard_max": 1000000000
+    },
+    "axes_NOT_in_v2_scope": [
+      "optimizer (AdamW fixed)",
+      "betas",
+      "weight_decay",
+      "warmup_steps",
+      "precision (bf16 fixed)",
+      "seq_len (512 fixed)",
+      "vocab",
+      "capacity_factor",
+      "dropless",
+      "data corpus (FineWeb-Edu fixed)",
+      "tokenizer (GPT-2 fixed)"
+    ],
+    "fixed_axes_rationale": "These are NOT search dimensions; varying them mixes confounders. If v2 finds a reproducer, future preregistration v3 may extend."
+  },
+  "per_config_g1": {
+    "definition": "G1_PASS for a config := at least 2 spike events detected by inherited_from_v1_sealed.spike_definition across 4 fresh seeds with the SAME tokens_per_run",
+    "labels": {
+      "G1_PASS": ">=2 spike events across 4 seeds",
+      "G1_PARTIAL": "1 spike event across 4 seeds",
+      "G1_FAIL": "0 spike events across 4 seeds"
+    },
+    "minimum_reproducer_definition": "smallest config (lexicographically: params, layers, n_experts, top_k, then larger z_loss, smaller lr, smaller tokens) that achieves G1_PASS"
+  },
+  "phases": {
+    "Z0_sanity": {
+      "goal": "Reproduce v1 phase0b baseline at seed=1 on 4090 to verify environment works qualitatively (no-spike expected)",
+      "config": "v1 phase0b baseline, seed=1 only, 200M tokens",
+      "pass_criterion": "loss curve in 4.5-5.5 final range AND spike_events == [] AND cascade metrics same order of magnitude as v1 DGX Spark seed 1",
+      "fail_action": "halt; environment problem before any sweep"
+    },
+    "Z1_one_axis_sweep": {
+      "goal": "For each search axis, vary one step from baseline keeping others fixed; record G1 outcome and secondary observable",
+      "configs": "7 axes x 1 single-step deviation from baseline x 4 seeds = 28 runs",
+      "stopping_rules": [
+        "if any single-axis change reaches G1_PASS, label it 'simple reproducer axis' and continue Z2 to confirm",
+        "if all 7 axes give G1_FAIL, no single-axis reproducer exists -> Z2 mandatory"
+      ],
+      "budget_gpu_hours_max_4090": 30
+    },
+    "Z2_compound": {
+      "goal": "Test pair and triple combinations of axes that showed signal (G1_PARTIAL or extreme cascade activity) in Z1",
+      "configs": "up to 30 distinct configs x 4 seeds; selection driven by Z1 results, not preregistered specific combinations",
+      "selection_rule": "rank Z1 axes by spike_event_count desc, then by cascade_score_p99 desc; take top 3 axes; test all 3 pair combinations and most-suspect triple",
+      "budget_gpu_hours_max_4090": 80
+    },
+    "Z3_minimum_refinement": {
+      "goal": "If a reproducer config exists, find its minimum-axis subset",
+      "method": "starting from confirmed reproducer, revert one axis at a time toward baseline; if still G1_PASS, that axis is non-critical; if G1_FAIL, axis is critical",
+      "budget_gpu_hours_max_4090": 30
+    },
+    "Z4_confirmation": {
+      "goal": "Re-run minimum reproducer with 4 fresh seeds (independent of seeds used in Z1-Z3)",
+      "pass_criterion": "G1_PASS reproduces with new seeds; documents reproducibility of the recipe",
+      "budget_gpu_hours_max_4090": 20
+    },
+    "Z5_writeup": {
+      "goal": "Recipe paper draft: 'minimum-compute config that reproduces V4-class MoE loss spikes' OR 'no reproducer found within search frontier' (negative)",
+      "no_GPU": true
+    }
+  },
+  "compute_budget": {
+    "v2_total_gpu_hours_soft_cap_4090": 150,
+    "v1_v2_combined_hard_cap_gpu_hours": 500,
+    "phase_caps_4090": {
+      "Z0": 2,
+      "Z1": 30,
+      "Z2": 80,
+      "Z3": 30,
+      "Z4": 20
+    },
+    "auto_hold_at": "v2_total reaching 150 GPU-h on 4090 OR v1+v2 combined reaching 500 GPU-h"
+  },
+  "stop_conditions": {
+    "minimum_reproducer_found_and_confirmed": "Z4 passes -> recipe paper",
+    "no_reproducer_after_Z2_within_budget": "halt at end of Z2; do NOT proceed to Z3; write enhanced negative paper combining v1 + v2 evidence",
+    "budget_exhausted": "halt at hard_max regardless of progress; report partial sweep results"
+  },
+  "what_v2_does_NOT_attempt": [
+    "Replay fork (was v1 phase 3); not until reproducer exists",
+    "Cascade-precursor causality study; not until reproducer exists",
+    "Mechanism intervention (lagged router, EMA, clamp); v2 is reproduction, v3 would be intervention",
+    "Cross-machine determinism (DGX Spark vs 4090); each phase locked to one machine"
+  ],
+  "forbidden_actions": [
+    "modify deepseek_v4_ref/production.py or benchmark.py or *_evidence.py",
+    "modify PRODUCTION_AUDIT.md or PAPER_ALIGNMENT.md or ARTIFACT_ACQUISITION_PLAN.md",
+    "modify preregistration.v1.json (sealed, archive)",
+    "modify GOAL_SPEC.md (v1 sealed, archive)",
+    "modify phase0b_basesweep/ or null_result_paper_draft.md (v1 outputs, archive)",
+    "modify spike_definition / cascade_score / outlier_definitions in v2 (inherit unchanged)",
+    "modify secondary_observable_sealed_at_v2_commit after this commit",
+    "extend any axis beyond its hard_max declared here without writing preregistration.v3",
+    "add new search axes mid-sweep",
+    "change tokens_per_run mid-config to force a spike",
+    "discard runs because they looked wrong",
+    "use LLM judge or synthetic data",
+    "skip Z4 confirmation if minimum reproducer found in Z3",
+    "edit this preregistration.v2.json after seal"
+  ],
+  "version_history": [],
+  "commit_utc": "2026-05-08T05:53:06Z"
+}

@@ -1,0 +1,237 @@
+{
+  "schema_version": "v3",
+  "supplements": [
+    "preregistration.v1.json",
+    "preregistration.v2.json"
+  ],
+  "supersedes_codex_prior_draft": true,
+  "prior_codex_v3_prereg_sha256": "bd302a39aba6abd0e6f771310eb13e59ffd4825a1891b5f4a877d3ddf8177a6e",
+  "sealed": true,
+  "do_not_modify_after_commit": true,
+  "thesis": "Integrated v3 - R-series reproducer hunt validating data-trigger hypothesis and Z-series formal quantification of cascade-spike disconnect, plus Z10 targeted 4090 sweep in v2-frontier regions left unexplored by v2 selection rule",
+  "inherited_from_v1_v2_sealed": {
+    "rationale": "Detector / cascade / outlier / observable / hard_caps all inherit. v3 only modifies experimental targets and adds capacity_factor axis.",
+    "spike_definition_source": "preregistration.v1.json:spike_definition",
+    "cascade_score_source": "preregistration.v1.json:cascade_score",
+    "outlier_definitions_source": "preregistration.v1.json:outlier_definitions_to_test",
+    "secondary_observable_source": "preregistration.v2.json:secondary_observable_sealed_at_v2_commit",
+    "search_axis_hard_caps_inherited": "preregistration.v2.json:search_axes_with_hard_caps",
+    "per_config_g1_inherited": "preregistration.v2.json:per_config_g1"
+  },
+  "v3_new_axis": {
+    "capacity_factor": {
+      "baseline": 1.25,
+      "values_allowed": [
+        1.0,
+        1.25
+      ],
+      "hard_min": 1.0,
+      "rationale": "Routing capacity pressure may stress sparse MoE training (Switch/GShard precedent); not in v2 scope; added in v3 as a single binary axis"
+    }
+  },
+  "r_series_phases": {
+    "ratified_evidence_pre_seal": {
+      "rationale": "R0/R1/R2 executed prior to v3 seal under codex autonomous direction. v3 ratifies them as accepted evidence because the procedures used the inherited detector unchanged, did not violate v2 sealed axes, and were honestly reported as LOCALIZED_SINGLETON.",
+      "R0_known_event_rerun": {
+        "outcome": "Z2_P3 seed 201 step 9915 spike reproduced exactly; deterministic event confirmed",
+        "report_path": "research_v4/reports/v3_r0_known_p3_seed201.log",
+        "verdict": "deterministic; not a one-off report artifact"
+      },
+      "R1_seed_neighborhood": {
+        "config": "P3 + seeds 199-203, lr=1.2e-3, n_experts=8, top_k=1, z_loss=0.001, tokens=1B, max_steps=10050",
+        "outcome": "seed 201 spiked (loss 6.180), seeds 199/200/202/203 did not",
+        "verdict": "LOCALIZED_SINGLETON: spike is seed-201-data-cursor-specific, not generalizable across seed neighborhood",
+        "gpu_hours": 5.567,
+        "report_path": "research_v4/reports/v3_r1_subset_result.json"
+      },
+      "R2_z_loss_0_stressor": {
+        "config": "R1 + router_z_loss=0",
+        "outcome": "seed 201 still spiked (loss 6.117), seeds 199/200/202/203 still did not",
+        "verdict": "z_loss removal does NOT convert localized singleton to multi-seed reproducer",
+        "gpu_hours": 5.449,
+        "report_path": "research_v4/reports/v3_r2_z_loss0_result.json"
+      }
+    },
+    "planned": {
+      "R3_capacity_factor_1_0": {
+        "config": "R1 + capacity_factor=1.0",
+        "rationale": "Test whether reducing routing slack converts localized singleton to multi-seed reproducer (capacity pressure literature prior)",
+        "config_file": "research_v4/configs/v3_r2_p3_capacity1_subset_199_203.json",
+        "seeds": [
+          199,
+          200,
+          201,
+          202,
+          203
+        ],
+        "max_steps": 10050,
+        "expected_gpu_hours": 5.5,
+        "acceptance": ">= 2 spikes among seeds 199-203 (excluding the known seed 201 event) -> multi-seed reproducer found"
+      },
+      "R4_top_k_2": {
+        "config": "R1 + top_k=2",
+        "rationale": "Top-2 increases routed mass per token; may amplify expert outliers",
+        "config_file": "research_v4/configs/v3_r2_p3_top_k2_subset_199_203.json",
+        "seeds": [
+          199,
+          200,
+          201,
+          202,
+          203
+        ],
+        "max_steps": 10050,
+        "expected_gpu_hours": 5.5,
+        "acceptance": ">= 2 spikes among seeds 199-203 (excluding known seed 201 event)"
+      },
+      "R5_n_experts_32": {
+        "config": "R1 + n_experts=32",
+        "rationale": "More experts = more routing dimensions; v2 P1 (32 experts) saw same step 9915 spike but only on seed 201; test if seed neighborhood broadens",
+        "config_file": "research_v4/configs/v3_r2_p3_n_experts32_subset_199_203.json",
+        "seeds": [
+          199,
+          200,
+          201,
+          202,
+          203
+        ],
+        "max_steps": 10050,
+        "expected_gpu_hours": 5.5,
+        "acceptance": ">= 2 spikes among seeds 199-203 (excluding known seed 201 event)"
+      }
+    },
+    "r_series_combined_budget_gpu_hours": 25
+  },
+  "z_series_phases": {
+    "Z7_cascade_spike_correlation": {
+      "goal": "Quantify cascade-spike disconnect across all 13 v1+v2 configs (and R-series once complete)",
+      "method": "Pearson and Spearman correlation between cascade_score_p99 (and per-component metrics) and total_spike_events; ROC of cascade as spike predictor; scatter plot",
+      "deliverable": "research_v4/reports/phase_z7_cascade_spike_correlation.json + figures/fig_cascade_spike_disconnect.png",
+      "gpu_free": true,
+      "machine": "DGX Spark",
+      "blocking": "none - can start now"
+    },
+    "Z8_per_axis_decomposition": {
+      "goal": "Per-axis response curves: cascade and spike emergence as functions of axis value",
+      "method": "For each search axis, plot axis_value -> cascade_p99 and axis_value -> spike_count using Z1/Z2/R-series points",
+      "deliverable": "research_v4/reports/phase_z8_per_axis_decomposition.json + figures/fig_per_axis_response.png",
+      "gpu_free": true,
+      "machine": "DGX Spark",
+      "blocking": "ideally use R-series final data; can start with v1+v2 data, refresh after R-series"
+    },
+    "Z9_v3_paper_draft": {
+      "goal": "Integrate R-series + Z7 + Z8 findings into v3_paper_draft.md (new file, enhanced_negative_paper_draft.md untouched)",
+      "deliverable": "research_v4/reports/v3_paper_draft.md",
+      "gpu_free": true,
+      "blocking": "Z7 and Z8 must be done; R-series must be done"
+    },
+    "Z10_targeted_4090_sweep": {
+      "goal": "Targeted reproducer sweep in v2-frontier regions Z2 selection rule did not test",
+      "configs": [
+        {
+          "id": "A8_layers_12",
+          "params_M": 39,
+          "layers": 12,
+          "n_experts": 8,
+          "top_k": 1,
+          "z_loss": 0.001,
+          "lr": 0.0006,
+          "tokens_per_run": 200000000,
+          "seeds": [
+            301,
+            302,
+            303,
+            304
+          ]
+        },
+        {
+          "id": "A9_layers_16",
+          "params_M": 39,
+          "layers": 16,
+          "n_experts": 8,
+          "top_k": 1,
+          "z_loss": 0.001,
+          "lr": 0.0006,
+          "tokens_per_run": 200000000,
+          "seeds": [
+            301,
+            302,
+            303,
+            304
+          ]
+        },
+        {
+          "id": "K1_kitchen_sink",
+          "params_M": 250,
+          "layers": 16,
+          "n_experts": 64,
+          "top_k": 2,
+          "z_loss": 0.0,
+          "lr": 0.0024,
+          "tokens_per_run": 1000000000,
+          "seeds": [
+            301,
+            302,
+            303,
+            304
+          ]
+        }
+      ],
+      "machine": "4090",
+      "gpu_budget_max_4090": 100,
+      "blocking": "R-series complete AND Z7 AND Z8 complete",
+      "post_hoc_adjustment_allowed": "If R3/R4/R5 finds reproducer, Z10 may skip A8/A9 and run only K1; this is allowed under v3 because it does not change Z10 axis definitions, only reduces the set"
+    }
+  },
+  "compute_budget": {
+    "v3_total_gpu_hours_soft_cap_4090": 200,
+    "v1_v2_v3_combined_hard_cap_gpu_hours": 600,
+    "phase_caps_4090": {
+      "R3": 6,
+      "R4": 6,
+      "R5": 6,
+      "Z10": 100
+    },
+    "phase_caps_dgx_spark_gpu_free": [
+      "Z7",
+      "Z8",
+      "Z9"
+    ],
+    "v1_used_estimate": 1.05,
+    "v2_used_estimate": 50.14,
+    "v3_r0_r1_r2_used": 11.02,
+    "v3_remaining_budget_at_commit": 537.79
+  },
+  "stop_conditions": {
+    "r_or_z10_finds_reproducer": "G1_PASS in any of R3/R4/R5/Z10.A8/Z10.A9/Z10.K1 -> recipe paper",
+    "no_reproducer_after_all_phases": "all complete without G1_PASS -> triple-strengthened negative paper",
+    "budget_exhausted": "halt at hard_max"
+  },
+  "what_v3_does_NOT_attempt": [
+    "extend any sealed axis beyond v2 hard_max (except newly declared capacity_factor)",
+    "change spike detector or cascade score",
+    "introduce architectural mechanisms (gated routing, soft MoE)",
+    "modify v1 or v2 sealed prereg / GOAL_SPEC / paper drafts",
+    "replay fork or mechanism intervention (still requires reproducer)",
+    "rerun v1 or v2 configs"
+  ],
+  "forbidden_actions": [
+    "modify any v1 sealed file (preregistration.v1.json, GOAL_SPEC.md, null_result_paper_draft.md, phase0b_basesweep/)",
+    "modify any v2 sealed file (preregistration.v2.json, GOAL_SPEC.v2.md, enhanced_negative_paper_draft.md, phase_z1_*, phase_z2_*)",
+    "modify production.py / benchmark.py / *_evidence.py",
+    "post-hoc redefine R0/R1/R2 outcomes (they are ratified as-is)",
+    "change inherited detector / cascade / outlier / observable / hard_caps",
+    "mix DGX Spark and 4090 runs within one phase (R3-R5 on 4090; Z7/Z8/Z9 on DGX Spark; Z10 on 4090)",
+    "start Z10 before R-series and Z7/Z8/Z9 all complete (post-hoc adjustment may reduce Z10 configs but not skip the phase)",
+    "edit this preregistration.v3.json after seal",
+    "use LLM judge or synthetic data",
+    "add unmeasured baseline comparisons in paper"
+  ],
+  "version_history": [
+    {
+      "event": "ratified_prior_codex_v3_draft",
+      "prior_codex_v3_prereg_sha256": "bd302a39aba6abd0e6f771310eb13e59ffd4825a1891b5f4a877d3ddf8177a6e",
+      "commit_utc": "2026-05-12T01:30:35Z"
+    }
+  ],
+  "commit_utc": "2026-05-12T01:30:35Z"
+}

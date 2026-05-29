@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hebo1221/sealed-agent-research/protocol/schemas/status.schema.json",
+  "title": "Research STATUS tracker",
+  "description": "Per-project status file. Updated after each phase boundary. Unlike the preregistration, this file is mutable — it records what happened, not what was committed to.",
+  "type": "object",
+  "required": ["current_phase", "phases_passed", "phases_failed", "preregistration_sha256s"],
+  "properties": {
+    "current_phase": {
+      "type": "string",
+      "description": "Name of the currently active phase, or a terminal label like 'halted-stop-condition-X'."
+    },
+    "thesis_status": {
+      "type": "string",
+      "enum": ["alive", "weakened", "rejected", "active", "halted"],
+      "description": "Operator's judgment of how the thesis stands after the latest phase."
+    },
+    "phases_passed": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Phase names that have passed their acceptance criterion."
+    },
+    "phases_failed": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Phase names that have failed their acceptance criterion."
+    },
+    "preregistration_sha256s": {
+      "type": "object",
+      "description": "SHA256 of every preregistration file currently sealed. Verifying these is the audit trail.",
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    },
+    "goal_spec_sha256s": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    },
+    "next_human_input_required": {
+      "oneOf": [{ "type": "null" }, { "type": "string" }],
+      "description": "If non-null, the agent has hit auto-hold and is waiting on the human."
+    },
+    "gpu_hours_used_estimate": { "type": "number" },
+    "auto_hold": {
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["none", "active", "resolved"] },
+        "condition": { "type": "string" },
+        "started_utc": { "type": "string", "format": "date-time" },
+        "resolved_utc": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "phase_outcomes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "enum": ["passed", "failed", "partial", "skipped"] },
+          "completed_utc": { "type": "string", "format": "date-time" },
+          "report": { "type": "string" },
+          "report_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "gpu_hours_used_estimate": { "type": "number" },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

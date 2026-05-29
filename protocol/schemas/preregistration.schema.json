@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hebo1221/sealed-agent-research/protocol/schemas/preregistration.schema.json",
+  "title": "Sealed Preregistration",
+  "description": "Schema for a sealed preregistration document committing to research design before execution. Designed for AI-agent-orchestrated empirical work but applicable to human-only research.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "name",
+    "thesis",
+    "sealed",
+    "commit_utc",
+    "detectors",
+    "phases",
+    "stop_conditions",
+    "forbidden_actions"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Protocol schema version. Bump only when the schema itself changes.",
+      "examples": ["sealed-prereg-v1"]
+    },
+    "name": {
+      "type": "string",
+      "description": "Short identifier for this preregistration. E.g. 'v1', 'xseries.v1'."
+    },
+    "thesis": {
+      "type": "string",
+      "description": "One-sentence statement of what is being committed to test. Must be falsifiable."
+    },
+    "sealed": {
+      "type": "boolean",
+      "const": true,
+      "description": "Must be true. Sealing is the commitment that this file will not be modified post-commit."
+    },
+    "commit_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 UTC timestamp at which this preregistration was committed."
+    },
+    "do_not_modify_after_commit": {
+      "type": "boolean",
+      "const": true,
+      "description": "Redundant explicit flag. Always true."
+    },
+
+    "supersedes": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "description": "Name of a previous preregistration this replaces." }
+      ]
+    },
+    "supplements": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Names of preregistrations this one extends (inheritance). Each named prereg is referenced for inherited sealed components."
+    },
+
+    "inheritances": {
+      "type": "object",
+      "description": "Components inherited from supplements. Inheriting means using as-is without modification.",
+      "properties": {
+        "from": { "type": "string" },
+        "components": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of top-level keys inherited from the named prereg."
+        }
+      }
+    },
+
+    "detectors": {
+      "type": "object",
+      "description": "Operational definitions used to evaluate go/no-go gates. Sealing these prevents post-hoc detector tuning.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["formula"],
+        "properties": {
+          "formula": {
+            "type": "string",
+            "description": "Mathematical formula or operational definition. Plain text; readers should be able to implement it without ambiguity."
+          },
+          "thresholds": {
+            "type": "object",
+            "description": "Named threshold values used by the formula."
+          },
+          "rationale": { "type": "string" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+
+    "search_axes": {
+      "type": "object",
+      "description": "Optional. If the research involves a search over a configuration space, declare the axes here with explicit hard caps. Going beyond a hard cap requires a new preregistration (not editing this one).",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["baseline", "values_allowed"],
+        "properties": {
+          "baseline": {},
+          "values_allowed": { "type": "array" },
+          "hard_max": {},
+          "hard_min": {},
+          "rationale": { "type": "string" }
+        }
+      }
+    },
+
+    "phases": {
+      "type": "object",
+      "description": "Phases of the research, each with a clear goal, acceptance criterion, and budget.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["goal", "acceptance"],
+        "properties": {
+          "goal": {
+            "type": "string",
+            "description": "One-sentence description of what this phase produces."
+          },
+          "method": {
+            "type": "string",
+            "description": "How the phase will be executed."
+          },
+          "acceptance": {
+            "type": "object",
+            "description": "Concrete pass/fail conditions, ideally referencing a detector by name.",
+            "properties": {
+              "pass": { "type": "string" },
+              "partial": { "type": "string" },
+              "fail": { "type": "string" }
+            }
+          },
+          "budget": {
+            "type": "object",
+            "description": "Resource budget for this phase. Phase enters auto-hold on cap.",
+            "properties": {
+              "gpu_hours_max": { "type": "number" },
+              "wall_clock_hours_max": { "type": "number" },
+              "configs_max": { "type": "integer" }
+            }
+          },
+          "deliverable": {
+            "type": "string",
+            "description": "Path or file pattern to the artifact this phase must produce."
+          },
+          "depends_on": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Other phase names that must complete before this one starts."
+          }
+        }
+      }
+    },
+
+    "compute_budget": {
+      "type": "object",
+      "description": "Total compute budget across this preregistration. Aggregate cap across phases.",
+      "properties": {
+        "soft_cap_gpu_hours": { "type": "number" },
+        "hard_cap_gpu_hours": { "type": "number" },
+        "auto_hold_at": { "type": "string", "description": "Description of the auto-hold trigger." }
+      }
+    },
+
+    "stop_conditions": {
+      "type": "object",
+      "description": "Conditions under which the research halts. Halt means stop and report; do not silently continue.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+
+    "forbidden_actions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1,
+      "description": "Actions that are explicitly forbidden. The AI agent must refuse these. Example: 'modify spike_definition after seal', 'extend search axis beyond hard_max', 'discard runs that look wrong'."
+    },
+
+    "version_history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "string" },
+          "commit_utc": { "type": "string", "format": "date-time" },
+          "note": { "type": "string" }
+        }
+      },
+      "description": "History of changes. Once sealed, a new preregistration is created rather than modifying this one; this field is for the file's own version tracking only."
+    }
+  },
+
+  "additionalProperties": true
+}
